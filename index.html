@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高级交互式数据可视化仪表板</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .chart-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        }
+        
+        .chart-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            text-align: center;
+        }
+        
+        .chart {
+            width: 100%;
+            height: 400px;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        .control-btn {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
+        }
+        
+        .control-btn.active {
+            background: linear-gradient(45deg, #00d2d3, #00a8ff);
+            box-shadow: 0 4px 15px rgba(0, 210, 211, 0.3);
+        }
+        
+        .chart-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .chart-type-toggle {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .toggle-btn {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle-btn.active {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        
+        .download-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+        }
+        
+        .edit-btn {
+            background: linear-gradient(45deg, #ffc107, #fd7e14);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .edit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
+        }
+        
+        .data-editor {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            display: none;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        
+        .data-table th,
+        .data-table td {
+            border: 1px solid #dee2e6;
+            padding: 8px;
+            text-align: center;
+        }
+        
+        .data-table input {
+            width: 80px;
+            padding: 4px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .save-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .cancel-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                padding: 15px;
+            }
+            
+            .chart {
+                height: 300px;
+            }
+            
+            .chart-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .chart-type-toggle {
+                justify-content: center;
+                margin-bottom: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 交互式数据可视化仪表板</h1>
+            <p>探索多种图表类型的数据展示效果</p>
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn active" onclick="showAllCharts()">显示所有图表</button>
+            <button class="control-btn" onclick="showCategory('line')">折线图/面积图</button>
+            <button class="control-btn" onclick="showCategory('bar')">柱形图/条形图</button>
+            <button class="control-btn" onclick="showCategory('pie')">饼图/雷达图</button>
+            <button class="control-btn" onclick="showCategory('scatter')">散点图/箱形图</button>
+        </div>
+        
+        <div class="chart-grid">
+            <!-- 折线图 -->
+            <div class="chart-container" data-category="line">
+                <div class="chart-title">📈 销售趋势折线图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('lineChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('lineChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="lineChart" class="chart"></div>
+                <div id="lineChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>月份</th>
+                                <th>产品A</th>
+                                <th>产品B</th>
+                                <th>产品C</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>1月</td><td><input type="number" value="120"></td><td><input type="number" value="150"></td><td><input type="number" value="320"></td></tr>
+                            <tr><td>2月</td><td><input type="number" value="132"></td><td><input type="number" value="232"></td><td><input type="number" value="332"></td></tr>
+                            <tr><td>3月</td><td><input type="number" value="101"></td><td><input type="number" value="201"></td><td><input type="number" value="301"></td></tr>
+                            <tr><td>4月</td><td><input type="number" value="134"></td><td><input type="number" value="154"></td><td><input type="number" value="334"></td></tr>
+                            <tr><td>5月</td><td><input type="number" value="90"></td><td><input type="number" value="190"></td><td><input type="number" value="390"></td></tr>
+                            <tr><td>6月</td><td><input type="number" value="230"></td><td><input type="number" value="330"></td><td><input type="number" value="330"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('lineChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('lineChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 柱形图 -->
+            <div class="chart-container" data-category="bar">
+                <div class="chart-title">📊 月度收入柱形图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('barChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('barChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="barChart" class="chart"></div>
+                <div id="barChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>季度</th>
+                                <th>收入(万元)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Q1</td><td><input type="number" value="3200"></td></tr>
+                            <tr><td>Q2</td><td><input type="number" value="2800"></td></tr>
+                            <tr><td>Q3</td><td><input type="number" value="3500"></td></tr>
+                            <tr><td>Q4</td><td><input type="number" value="4200"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('barChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('barChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 条形图 -->
+            <div class="chart-container" data-category="bar">
+                <div class="chart-title">📋 产品销量条形图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('horizontalBarChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('horizontalBarChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="horizontalBarChart" class="chart"></div>
+                <div id="horizontalBarChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>产品</th>
+                                <th>销量(万件)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>手机</td><td><input type="number" value="120"></td></tr>
+                            <tr><td>笔记本</td><td><input type="number" value="200"></td></tr>
+                            <tr><td>平板</td><td><input type="number" value="150"></td></tr>
+                            <tr><td>耳机</td><td><input type="number" value="80"></td></tr>
+                            <tr><td>手表</td><td><input type="number" value="70"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('horizontalBarChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('horizontalBarChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 堆积面积图 -->
+            <div class="chart-container" data-category="line">
+                <div class="chart-title">🔄 用户行为堆积面积图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('areaChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('areaChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="areaChart" class="chart"></div>
+                <div id="areaChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>星期</th>
+                                <th>搜索</th>
+                                <th>直接访问</th>
+                                <th>邮件营销</th>
+                                <th>联盟广告</th>
+                                <th>视频广告</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>周一</td><td><input type="number" value="120"></td><td><input type="number" value="220"></td><td><input type="number" value="150"></td><td><input type="number" value="320"></td><td><input type="number" value="820"></td></tr>
+                            <tr><td>周二</td><td><input type="number" value="132"></td><td><input type="number" value="182"></td><td><input type="number" value="232"></td><td><input type="number" value="332"></td><td><input type="number" value="932"></td></tr>
+                            <tr><td>周三</td><td><input type="number" value="101"></td><td><input type="number" value="191"></td><td><input type="number" value="201"></td><td><input type="number" value="301"></td><td><input type="number" value="901"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('areaChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('areaChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 直方图 -->
+            <div class="chart-container" data-category="bar">
+                <div class="chart-title">📏 年龄分布直方图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('histogramChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('histogramChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="histogramChart" class="chart"></div>
+                <div id="histogramChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>年龄区间</th>
+                                <th>人数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>0-18</td><td><input type="number" value="1200"></td></tr>
+                            <tr><td>19-25</td><td><input type="number" value="1800"></td></tr>
+                            <tr><td>26-35</td><td><input type="number" value="2500"></td></tr>
+                            <tr><td>36-45</td><td><input type="number" value="2100"></td></tr>
+                            <tr><td>46-55</td><td><input type="number" value="1500"></td></tr>
+                            <tr><td>56+</td><td><input type="number" value="800"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('histogramChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('histogramChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 饼图/圆环图 -->
+            <div class="chart-container" data-category="pie">
+                <div class="chart-title">🥧 市场份额饼图/圆环图</div>
+                <div class="chart-controls">
+                    <div class="chart-type-toggle">
+                        <button class="toggle-btn active" onclick="toggleChartType('pieChart', 'pie')">饼图</button>
+                        <button class="toggle-btn" onclick="toggleChartType('pieChart', 'donut')">圆环图</button>
+                    </div>
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('pieChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('pieChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="pieChart" class="chart"></div>
+                <div id="pieChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>类别</th>
+                                <th>数值</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>搜索引擎</td><td><input type="number" value="1048"></td></tr>
+                            <tr><td>直接访问</td><td><input type="number" value="735"></td></tr>
+                            <tr><td>邮件营销</td><td><input type="number" value="580"></td></tr>
+                            <tr><td>联盟广告</td><td><input type="number" value="484"></td></tr>
+                            <tr><td>视频广告</td><td><input type="number" value="300"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('pieChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('pieChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 圆环图 -->
+            <div class="chart-container" data-category="pie">
+                <div class="chart-title">⭕ 任务完成率圆环图</div>
+                <div class="chart-controls">
+                    <div class="chart-type-toggle">
+                        <button class="toggle-btn" onclick="toggleChartType('donutChart', 'pie')">饼图</button>
+                        <button class="toggle-btn active" onclick="toggleChartType('donutChart', 'donut')">圆环图</button>
+                    </div>
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('donutChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('donutChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="donutChart" class="chart"></div>
+                <div id="donutChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>任务状态</th>
+                                <th>百分比</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>已完成</td><td><input type="number" value="40"></td></tr>
+                            <tr><td>进行中</td><td><input type="number" value="35"></td></tr>
+                            <tr><td>待开始</td><td><input type="number" value="15"></td></tr>
+                            <tr><td>已延期</td><td><input type="number" value="10"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('donutChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('donutChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 散点图 -->
+            <div class="chart-container" data-category="scatter">
+                <div class="chart-title">🔵 相关性分析散点图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('scatterChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('scatterChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="scatterChart" class="chart"></div>
+                <div id="scatterChart-editor" class="data-editor">
+                    <p style="margin-bottom: 10px;">散点图数据为随机生成，点击"重新生成"按钮刷新数据</p>
+                    <button class="save-btn" onclick="regenerateScatterData()">重新生成</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('scatterChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 箱形图 -->
+            <div class="chart-container" data-category="scatter">
+                <div class="chart-title">📦 数据分布箱形图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('boxplotChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('boxplotChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="boxplotChart" class="chart"></div>
+                <div id="boxplotChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>类别</th>
+                                <th>最小值</th>
+                                <th>下四分位数</th>
+                                <th>中位数</th>
+                                <th>上四分位数</th>
+                                <th>最大值</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>类别A</td><td><input type="number" value="850"></td><td><input type="number" value="1100"></td><td><input type="number" value="1400"></td><td><input type="number" value="1650"></td><td><input type="number" value="1900"></td></tr>
+                            <tr><td>类别B</td><td><input type="number" value="800"></td><td><input type="number" value="1000"></td><td><input type="number" value="1550"></td><td><input type="number" value="1700"></td><td><input type="number" value="2000"></td></tr>
+                            <tr><td>类别C</td><td><input type="number" value="900"></td><td><input type="number" value="1200"></td><td><input type="number" value="1500"></td><td><input type="number" value="1800"></td><td><input type="number" value="2100"></td></tr>
+                            <tr><td>类别D</td><td><input type="number" value="950"></td><td><input type="number" value="1300"></td><td><input type="number" value="1600"></td><td><input type="number" value="1850"></td><td><input type="number" value="2200"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('boxplotChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('boxplotChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 雷达图 -->
+            <div class="chart-container" data-category="pie">
+                <div class="chart-title">🛡️ 能力评估雷达图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('radarChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('radarChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="radarChart" class="chart"></div>
+                <div id="radarChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>能力维度</th>
+                                <th>预算分配</th>
+                                <th>实际开销</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>销售</td><td><input type="number" value="4200"></td><td><input type="number" value="5000"></td></tr>
+                            <tr><td>管理</td><td><input type="number" value="3000"></td><td><input type="number" value="14000"></td></tr>
+                            <tr><td>信息技术</td><td><input type="number" value="20000"></td><td><input type="number" value="28000"></td></tr>
+                            <tr><td>客服</td><td><input type="number" value="35000"></td><td><input type="number" value="26000"></td></tr>
+                            <tr><td>研发</td><td><input type="number" value="50000"></td><td><input type="number" value="42000"></td></tr>
+                            <tr><td>市场</td><td><input type="number" value="18000"></td><td><input type="number" value="21000"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('radarChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('radarChart')">取消</button>
+                </div>
+            </div>
+            
+            <!-- 误差棒图 -->
+            <div class="chart-container" data-category="scatter">
+                <div class="chart-title">📏 实验数据误差棒图</div>
+                <div class="chart-controls">
+                    <div>
+                        <button class="edit-btn" onclick="toggleDataEditor('errorBarChart')">编辑数据</button>
+                        <button class="download-btn" onclick="downloadChart('errorBarChart')">下载图片</button>
+                    </div>
+                </div>
+                <div id="errorBarChart" class="chart"></div>
+                <div id="errorBarChart-editor" class="data-editor">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>实验</th>
+                                <th>平均值</th>
+                                <th>误差范围</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>实验1</td><td><input type="number" value="10"></td><td><input type="number" value="2"></td></tr>
+                            <tr><td>实验2</td><td><input type="number" value="15"></td><td><input type="number" value="3"></td></tr>
+                            <tr><td>实验3</td><td><input type="number" value="25"></td><td><input type="number" value="4"></td></tr>
+                            <tr><td>实验4</td><td><input type="number" value="18"></td><td><input type="number" value="2.5"></td></tr>
+                            <tr><td>实验5</td><td><input type="number" value="30"></td><td><input type="number" value="5"></td></tr>
+                        </tbody>
+                    </table>
+                    <button class="save-btn" onclick="saveChartData('errorBarChart')">保存</button>
+                    <button class="cancel-btn" onclick="toggleDataEditor('errorBarChart')">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化所有图表
+        function initCharts() {
+            initLineChart();
+            initBarChart();
+            initHorizontalBarChart();
+            initAreaChart();
+            initHistogramChart();
+            initPieChart();
+            initDonutChart();
+            initScatterChart();
+            initBoxplotChart();
+            initRadarChart();
+            initErrorBarChart();
+        }
+        
+        // 折线图
+        function initLineChart() {
+            const chart = echarts.init(document.getElementById('lineChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: '{b}<br/>{a}: {c}万元'
+                },
+                legend: {
+                    data: ['产品A', '产品B', '产品C']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '销售额(万元)'
+                },
+                series: [
+                    {
+                        name: '产品A',
+                        type: 'line',
+                        data: [120, 132, 101, 134, 90, 230, 210, 182, 191, 234, 290, 330],
+                        smooth: true,
+                        lineStyle: { width: 3 },
+                        itemStyle: { color: '#5470c6' }
+                    },
+                    {
+                        name: '产品B',
+                        type: 'line',
+                        data: [150, 232, 201, 154, 190, 330, 410, 282, 291, 334, 390, 430],
+                        smooth: true,
+                        lineStyle: { width: 3 },
+                        itemStyle: { color: '#91cc75' }
+                    },
+                    {
+                        name: '产品C',
+                        type: 'line',
+                        data: [320, 332, 301, 334, 390, 330, 320, 382, 391, 334, 390, 430],
+                        smooth: true,
+                        lineStyle: { width: 3 },
+                        itemStyle: { color: '#fac858' }
+                    }
+                ]
+            };
+            chart.setOption(option);
+        }
+        
+        // 柱形图
+        function initBarChart() {
+            const chart = echarts.init(document.getElementById('barChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['Q1', 'Q2', 'Q3', 'Q4'],
+                    axisLabel: { rotate: 0 }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '收入(万元)'
+                },
+                series: [{
+                    data: [3200, 2800, 3500, 4200],
+                    type: 'bar',
+                    barWidth: '60%',
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: '#83bff6' },
+                            { offset: 1, color: '#188df0' }
+                        ])
+                    }
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 条形图
+        function initHorizontalBarChart() {
+            const chart = echarts.init(document.getElementById('horizontalBarChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value',
+                    name: '销量(万件)'
+                },
+                yAxis: {
+                    type: 'category',
+                    data: ['手机', '笔记本', '平板', '耳机', '手表'],
+                    inverse: true
+                },
+                series: [{
+                    data: [120, 200, 150, 80, 70],
+                    type: 'bar',
+                    barWidth: '60%',
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                            { offset: 0, color: '#ff9f7f' },
+                            { offset: 1, color: '#ff6b6b' }
+                        ])
+                    }
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 堆积面积图
+        function initAreaChart() {
+            const chart = echarts.init(document.getElementById('areaChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' }
+                },
+                legend: {
+                    data: ['搜索', '直接访问', '邮件营销', '联盟广告', '视频广告']
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+                },
+                yAxis: {
+                    type: 'value'
+                },
+                series: [
+                    {
+                        name: '搜索',
+                        type: 'line',
+                        stack: '总量',
+                        areaStyle: {},
+                        data: [120, 132, 101, 134, 90, 230, 210]
+                    },
+                    {
+                        name: '直接访问',
+                        type: 'line',
+                        stack: '总量',
+                        areaStyle: {},
+                        data: [220, 182, 191, 234, 290, 330, 310]
+                    },
+                    {
+                        name: '邮件营销',
+                        type: 'line',
+                        stack: '总量',
+                        areaStyle: {},
+                        data: [150, 232, 201, 154, 190, 330, 410]
+                    },
+                    {
+                        name: '联盟广告',
+                        type: 'line',
+                        stack: '总量',
+                        areaStyle: {},
+                        data: [320, 332, 301, 334, 390, 330, 320]
+                    },
+                    {
+                        name: '视频广告',
+                        type: 'line',
+                        stack: '总量',
+                        areaStyle: {},
+                        data: [820, 932, 901, 934, 1290, 1330, 1320]
+                    }
+                ]
+            };
+            chart.setOption(option);
+        }
+        
+        // 直方图
+        function initHistogramChart() {
+            const chart = echarts.init(document.getElementById('histogramChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['0-18', '19-25', '26-35', '36-45', '46-55', '56+'],
+                    name: '年龄区间'
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '人数'
+                },
+                series: [{
+                    data: [1200, 1800, 2500, 2100, 1500, 800],
+                    type: 'bar',
+                    barWidth: '80%',
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: '#9be15d' },
+                            { offset: 1, color: '#00e3ae' }
+                        ])
+                    }
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 饼图
+        function initPieChart() {
+            const chart = echarts.init(document.getElementById('pieChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{a} <br/>{b}: {c} ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: 10,
+                    top: 'center',
+                    data: ['搜索引擎', '直接访问', '邮件营销', '联盟广告', '视频广告']
+                },
+                series: [{
+                    name: '访问来源',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    center: ['40%', '50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                        position: 'center'
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: '18',
+                            fontWeight: 'bold'
+                        }
+                    },
+                    labelLine: {
+                        show: false
+                    },
+                    data: [
+                        { value: 1048, name: '搜索引擎' },
+                        { value: 735, name: '直接访问' },
+                        { value: 580, name: '邮件营销' },
+                        { value: 484, name: '联盟广告' },
+                        { value: 300, name: '视频广告' }
+                    ]
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 圆环图
+        function initDonutChart() {
+            const chart = echarts.init(document.getElementById('donutChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{a} <br/>{b}: {c} ({d}%)'
+                },
+                legend: {
+                    orient: 'vertical',
+                    right: 10,
+                    top: 'center'
+                },
+                series: [{
+                    name: '任务完成率',
+                    type: 'pie',
+                    radius: ['30%', '70%'],
+                    center: ['40%', '50%'],
+                    roseType: 'radius',
+                    itemStyle: {
+                        borderRadius: 8
+                    },
+                    label: {
+                        formatter: '{b}: {c}%'
+                    },
+                    data: [
+                        { value: 40, name: '已完成' },
+                        { value: 35, name: '进行中' },
+                        { value: 15, name: '待开始' },
+                        { value: 10, name: '已延期' }
+                    ]
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 散点图
+        function initScatterChart() {
+            const chart = echarts.init(document.getElementById('scatterChart'));
+            const data = [];
+            for (let i = 0; i < 100; i++) {
+                data.push([
+                    Math.random() * 100,
+                    Math.random() * 100,
+                    Math.random() * 40
+                ]);
+            }
+            
+            const option = {
+                tooltip: {
+                    formatter: 'X: {c[0]}<br/>Y: {c[1]}<br/>值: {c[2]}'
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'value',
+                    name: 'X轴'
+                },
+                yAxis: {
+                    type: 'value',
+                    name: 'Y轴'
+                },
+                series: [{
+                    type: 'scatter',
+                    symbolSize: function (val) {
+                        return val[2];
+                    },
+                    data: data,
+                    itemStyle: {
+                        color: function(params) {
+                            const value = params.data[2];
+                            return value > 30 ? '#ff6b6b' : 
+                                   value > 20 ? '#ffa726' : 
+                                   value > 10 ? '#66bb6a' : '#42a5f5';
+                        }
+                    }
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 箱形图
+        function initBoxplotChart() {
+            const chart = echarts.init(document.getElementById('boxplotChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'item',
+                    axisPointer: { type: 'shadow' }
+                },
+                grid: {
+                    left: '10%',
+                    right: '10%',
+                    bottom: '15%'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['类别A', '类别B', '类别C', '类别D'],
+                    boundaryGap: true,
+                    nameGap: 30,
+                    splitArea: {
+                        show: false
+                    },
+                    axisLabel: {
+                        formatter: '{value}'
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '数值',
+                    splitArea: {
+                        show: true
+                    }
+                },
+                series: [
+                    {
+                        name: 'boxplot',
+                        type: 'boxplot',
+                        data: [
+                            [850, 1100, 1400, 1650, 1900],
+                            [800, 1000, 1550, 1700, 2000],
+                            [900, 1200, 1500, 1800, 2100],
+                            [950, 1300, 1600, 1850, 2200]
+                        ],
+                        itemStyle: {
+                            color: '#c23531',
+                            borderColor: '#c23531'
+                        }
+                    }
+                ]
+            };
+            chart.setOption(option);
+        }
+        
+        // 雷达图
+        function initRadarChart() {
+            const chart = echarts.init(document.getElementById('radarChart'));
+            const option = {
+                tooltip: {},
+                legend: {
+                    data: ['预算分配', '实际开销']
+                },
+                radar: {
+                    shape: 'circle',
+                    indicator: [
+                        { name: '销售', max: 6500 },
+                        { name: '管理', max: 16000 },
+                        { name: '信息技术', max: 30000 },
+                        { name: '客服', max: 38000 },
+                        { name: '研发', max: 52000 },
+                        { name: '市场', max: 25000 }
+                    ]
+                },
+                series: [{
+                    name: '预算 vs 开销',
+                    type: 'radar',
+                    data: [
+                        {
+                            value: [4200, 3000, 20000, 35000, 50000, 18000],
+                            name: '预算分配',
+                            areaStyle: {}
+                        },
+                        {
+                            value: [5000, 14000, 28000, 26000, 42000, 21000],
+                            name: '实际开销',
+                            areaStyle: {}
+                        }
+                    ]
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 误差棒图
+        function initErrorBarChart() {
+            const chart = echarts.init(document.getElementById('errorBarChart'));
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: { type: 'cross' }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['实验1', '实验2', '实验3', '实验4', '实验5'],
+                    boundaryGap: true
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '测量值'
+                },
+                series: [{
+                    name: '测量数据',
+                    type: 'scatter',
+                    data: [
+                        [0, 10, 2],  // [x索引, 平均值, 误差范围]
+                        [1, 15, 3],
+                        [2, 25, 4],
+                        [3, 18, 2.5],
+                        [4, 30, 5]
+                    ],
+                    symbolSize: 10,
+                    itemStyle: {
+                        color: '#5470c6'
+                    }
+                }, {
+                    name: '误差范围',
+                    type: 'custom',
+                    renderItem: function (params, api) {
+                        const xValue = api.value(0);
+                        const highPoint = api.coord([api.value(1), api.value(2)]);
+                        const lowPoint = api.coord([api.value(1), -api.value(2)]);
+                        const halfWidth = 5;
+                        
+                        return {
+                            type: 'group',
+                            children: [{
+                                type: 'line',
+                                transition: ['shape'],
+                                shape: {
+                                    x1: highPoint[0] - halfWidth,
+                                    y1: highPoint[1],
+                                    x2: highPoint[0] + halfWidth,
+                                    y2: highPoint[1]
+                                },
+                                style: {
+                                    stroke: api.visual('color'),
+                                    lineWidth: 2
+                                }
+                            }, {
+                                type: 'line',
+                                transition: ['shape'],
+                                shape: {
+                                    x1: highPoint[0],
+                                    y1: highPoint[1],
+                                    x2: lowPoint[0],
+                                    y2: lowPoint[1]
+                                },
+                                style: {
+                                    stroke: api.visual('color'),
+                                    lineWidth: 2
+                                }
+                            }, {
+                                type: 'line',
+                                transition: ['shape'],
+                                shape: {
+                                    x1: lowPoint[0] - halfWidth,
+                                    y1: lowPoint[1],
+                                    x2: lowPoint[0] + halfWidth,
+                                    y2: lowPoint[1]
+                                },
+                                style: {
+                                    stroke: api.visual('color'),
+                                    lineWidth: 2
+                                }
+                            }]
+                        };
+                    },
+                    encode: {
+                        x: 0,
+                        y: 1
+                    },
+                    data: [
+                        [0, 10, 2],
+                        [1, 15, 3],
+                        [2, 25, 4],
+                        [3, 18, 2.5],
+                        [4, 30, 5]
+                    ],
+                    z: 100
+                }]
+            };
+            chart.setOption(option);
+        }
+        
+        // 图表分类显示控制
+        function showCategory(category) {
+            const charts = document.querySelectorAll('.chart-container');
+            const buttons = document.querySelectorAll('.control-btn');
+            
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            charts.forEach(chart => {
+                if (category === 'all') {
+                    chart.style.display = 'block';
+                } else {
+                    chart.style.display = chart.dataset.category === category ? 'block' : 'none';
+                }
+            });
+        }
+        
+        function showAllCharts() {
+            const charts = document.querySelectorAll('.chart-container');
+            const buttons = document.querySelectorAll('.control-btn');
+            
+            buttons.forEach(btn => btn.classList.remove('active'));
+            buttons[0].classList.add('active');
+            
+            charts.forEach(chart => {
+                chart.style.display = 'block';
+            });
+        }
+        
+        // 饼图/圆环图切换
+        function toggleChartType(chartId, type) {
+            const buttons = document.querySelectorAll(`#${chartId}`).closest('.chart-container').querySelectorAll('.toggle-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            const chart = echarts.getInstanceByDom(document.getElementById(chartId));
+            if (chart) {
+                const option = chart.getOption();
+                if (type === 'donut') {
+                    option.series[0].radius = ['30%', '70%'];
+                } else {
+                    option.series[0].radius = ['40%', '70%'];
+                }
+                chart.setOption(option);
+            }
+        }
+        
+        // 数据编辑器切换
+        function toggleDataEditor(chartId) {
+            const editor = document.getElementById(`${chartId}-editor`);
+            if (editor.style.display === 'block') {
+                editor.style.display = 'none';
+            } else {
+                editor.style.display = 'block';
+            }
+        }
+        
+        // 保存图表数据
+        function saveChartData(chartId) {
+            const editor = document.getElementById(`${chartId}-editor`);
+            const inputs = editor.querySelectorAll('input');
+            const chart = echarts.getInstanceByDom(document.getElementById(chartId));
+            
+            if (chart) {
+                const option = chart.getOption();
+                
+                // 根据图表类型更新数据
+                switch(chartId) {
+                    case 'pieChart':
+                        const pieData = Array.from(inputs).map((input, index) => ({
+                            value: parseInt(input.value),
+                            name: option.series[0].data[index].name
+                        }));
+                        option.series[0].data = pieData;
+                        break;
+                        
+                    case 'donutChart':
+                        const donutData = Array.from(inputs).map((input, index) => ({
+                            value: parseInt(input.value),
+                            name: option.series[0].data[index].name
+                        }));
+                        option.series[0].data = donutData;
+                        break;
+                        
+                    case 'lineChart':
+                        const lineData = [];
+                        for (let i = 0; i < inputs.length; i += 3) {
+                            lineData.push([
+                                parseInt(inputs[i].value),
+                                parseInt(inputs[i+1].value),
+                                parseInt(inputs[i+2].value)
+                            ]);
+                        }
+                        option.series[0].data = lineData.map(d => d[0]);
+                        option.series[1].data = lineData.map(d => d[1]);
+                        option.series[2].data = lineData.map(d => d[2]);
+                        break;
+                        
+                    case 'barChart':
+                        option.series[0].data = Array.from(inputs).map(input => parseInt(input.value));
+                        break;
+                        
+                    case 'horizontalBarChart':
+                        option.series[0].data = Array.from(inputs).map(input => parseInt(input.value));
+                        break;
+                        
+                    case 'areaChart':
+                        const areaData = [];
+                        for (let i = 0; i < inputs.length; i += 5) {
+                            areaData.push([
+                                parseInt(inputs[i].value),
+                                parseInt(inputs[i+1].value),
+                                parseInt(inputs[i+2].value),
+                                parseInt(inputs[i+3].value),
+                                parseInt(inputs[i+4].value)
+                            ]);
+                        }
+                        option.series[0].data = areaData.map(d => d[0]);
+                        option.series[1].data = areaData.map(d => d[1]);
+                        option.series[2].data = areaData.map(d => d[2]);
+                        option.series[3].data = areaData.map(d => d[3]);
+                        option.series[4].data = areaData.map(d => d[4]);
+                        break;
+                        
+                    case 'histogramChart':
+                        option.series[0].data = Array.from(inputs).map(input => parseInt(input.value));
+                        break;
+                        
+                    case 'boxplotChart':
+                        const boxplotData = [];
+                        for (let i = 0; i < inputs.length; i += 5) {
+                            boxplotData.push([
+                                parseInt(inputs[i].value),
+                                parseInt(inputs[i+1].value),
+                                parseInt(inputs[i+2].value),
+                                parseInt(inputs[i+3].value),
+                                parseInt(inputs[i+4].value)
+                            ]);
+                        }
+                        option.series[0].data = boxplotData;
+                        break;
+                        
+                    case 'radarChart':
+                        const radarData1 = [];
+                        const radarData2 = [];
+                        for (let i = 0; i < inputs.length; i += 2) {
+                            radarData1.push(parseInt(inputs[i].value));
+                            radarData2.push(parseInt(inputs[i+1].value));
+                        }
+                        option.series[0].data[0].value = radarData1;
+                        option.series[0].data[1].value = radarData2;
+                        break;
+                        
+                    case 'errorBarChart':
+                        const errorData = [];
+                        for (let i = 0; i < inputs.length; i += 2) {
+                            errorData.push([
+                                i/2,
+                                parseInt(inputs[i].value),
+                                parseInt(inputs[i+1].value)
+                            ]);
+                        }
+                        option.series[0].data = errorData;
+                        option.series[1].data = errorData;
+                        break;
+                }
+                
+                chart.setOption(option);
+                editor.style.display = 'none';
+            }
+        }
+        
+        // 重新生成散点图数据
+        function regenerateScatterData() {
+            const chart = echarts.getInstanceByDom(document.getElementById('scatterChart'));
+            if (chart) {
+                const data = [];
+                for (let i = 0; i < 100; i++) {
+                    data.push([
+                        Math.random() * 100,
+                        Math.random() * 100,
+                        Math.random() * 40
+                    ]);
+                }
+                
+                const option = chart.getOption();
+                option.series[0].data = data;
+                chart.setOption(option);
+                
+                document.getElementById('scatterChart-editor').style.display = 'none';
+            }
+        }
+        
+        // 下载图表图片
+        function downloadChart(chartId) {
+            const chart = echarts.getInstanceByDom(document.getElementById(chartId));
+            if (chart) {
+                const chartTitle = document.querySelector(`#${chartId}`).closest('.chart-container').querySelector('.chart-title').textContent;
+                const imageData = chart.getDataURL({
+                    type: 'png',
+                    pixelRatio: 2,
+                    backgroundColor: '#fff'
+                });
+                
+                const link = document.createElement('a');
+                link.download = `${chartTitle}.png`;
+                link.href = imageData;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+        
+        // 窗口大小变化时重绘图表
+        window.addEventListener('resize', function() {
+            const chartElements = document.querySelectorAll('.chart');
+            chartElements.forEach(chartElement => {
+                const chart = echarts.getInstanceByDom(chartElement);
+                if (chart) {
+                    chart.resize();
+                }
+            });
+        });
+        
+        // 页面加载完成后初始化图表
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+        });
+    </script>
+</body>
+</html>
